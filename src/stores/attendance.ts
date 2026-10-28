@@ -157,7 +157,7 @@ export const useAttendanceStore = defineStore('attendance', () => {
 
   // POST every recorded scan to `attendance/single`, one at a time, walking
   // periods in canonical order. Per-item status is exposed via
-  // `submittingScanId` (in-flight) and `submitResults` (final).
+  // `submittingScanId` (in-flight) and `submitErrorMsg` on failed scans.
   //
   // Contract: the batch ALWAYS runs to completion. Each scan is wrapped in
   // its own try/catch so a network/server failure on one scan never aborts
@@ -235,8 +235,7 @@ export const useAttendanceStore = defineStore('attendance', () => {
           // Server accepted the scan — drop it from storage and the reactive
           // list so the visible list shrinks to just retry-able failures and
           // a re-run of the batch can't double-submit an already-accepted row.
-          await deleteAttendanceScan(id);
-          scans.value = scans.value.filter((s) => s.id !== id);
+          await removeScan(id);
         } catch (e) {
           try {
             console.error('submitAllScans: scan failed', { id, error: e });
@@ -246,7 +245,7 @@ export const useAttendanceStore = defineStore('attendance', () => {
             const errorMsg =
               (e && typeof e === 'object' && 'message' in e
                 ? String((e as { message: unknown }).message)
-                : null) ?? 'Submit failed.';
+                : null) || 'Submit failed.';
             patchLocalError(id, errorMsg);
             await setAttendanceScanError(id, errorMsg);
           } catch {
